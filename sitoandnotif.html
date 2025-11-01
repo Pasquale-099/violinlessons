@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Violino • Prenotazioni</title>
+
+    <!-- 1. Carica Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- 2. Carica React e ReactDOM -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+
+    <!-- 3. Carica Babel per compilare JSX nel browser -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+</head>
+<body class="bg-neutral-950">
+
+    <!-- Il punto di ingresso per la nostra app React -->
+    <div id="root"></div>
+
+    <!-- 4. Il nostro codice React (incluso JSX) va qui dentro -->
+    <script type="text/babel">
+
+        // ==================================================================
+        //  ICONS (SVG INLINE) - Sostituzione di lucide-react
+        // ==================================================================
+        const IconMusic2 = ({ size = 18 }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>;
+        const IconLogOut = ({ size = 16 }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>;
+        const IconCalendarDays = ({ size = 24 }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>;
+        const IconMail = ({ size = 18 }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>;
+        const IconCheckCircle2 = ({ size = 18 }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"/><path d="m9 12 2 2 4-4"/></svg>;
+        const IconClock = ({ size = 18 }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>;
+
+
+        // ==================================================================
+        //  TUTTO IL CODICE JAVASCRIPT DELL'APPLICAZIONE
+        // ==================================================================
+        const { useMemo, useState, useEffect } = React;
+
+        // --------------------- CONFIG ---------------------
+        const ADMIN_EMAILS = [
+          { email: "pasqualemelucci@gmail.com", name: "Maestro Pasquale Melucci" },
+          { email: "valeriomelucci@gmail.com", name: "Admin Valerio Melucci" },
+        ];
+
+        const MOCK_STUDENTS = [
+          { email: "fabioboccalatte@hotmail.com", name: "Alessandra Boccalatte", canTwoHours: false },
+          { email: "stefania-vinci@libero.it", name: "Christian Morea", canTwoHours: false },
+          { email: "nataliamold@hotmail.it", name: "Francesca Nadina Maria Tortorelli", canTwoHours: false },
+          { email: "digiorgiomartino@gmail.com", name: "Ilary Digiorgio", canTwoHours: false },
+          { email: "maricatroiano2009@gmail.com", name: "Leonardo Troiano", canTwoHours: false },
+          { email: "porzioluigi85@gmail.com", name: "Nicole Porzio", canTwoHours: false },
+          { email: "pulcinodimamma.ms@gmail.com", name: "Sophie Porzio", canTwoHours: false },
+          { email: "mardesy1805@gmail.com", name: "Desirèe Insogna", canTwoHours: false },
+          { email: "vanessa.bruno@paisiello.it", name: "Vanessa Bruno", canTwoHours: false },
+          { email: "gabriele.grassi@paisiello.it", name: "Gabriele Grassi", canTwoHours: false },
+          { email: "ada.dongiovanni@paisiello.it", name: "Ada Dongiovanni", canTwoHours: false },
+        ];
+
+        const MOCK_BOOKINGS = [];
+
+        // --------------------- TIME HELPERS ---------------------
+        function nextWeekdayISO(weekday) {
+          const now = new Date();
+          const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+          const diff = (weekday + 7 - today.getDay()) % 7 || 7; // next occurrence
+          const dt = new Date(today);
+          dt.setDate(today.getDate() + diff);
+          return dt.toISOString().slice(0, 10);
+        }
+        function toMinutes(hhmm) {
+          const [h, m] = hhmm.split(":").map(Number);
+          return h * 60 + m;
+        }
+        function minutesToHHMM(min) {
+          const h = Math.floor(min / 60);
+          const m = min % 60;
+          return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+        }
+        function generateTimeGrid(startHHMM, endHHMM, stepMin = 60) {
+          const start = toMinutes(startHHMM);
+          const end = toMinutes(endHHMM);
+          const out = [];
+          for (let t = start; t + stepMin <= end; t += stepMin) out.push({ startMin: t, label: minutesToHHMM(t) });
+          return out;
+        }
+        function overlap(aStart, aEnd, bStart, bEnd) { return Math.max(aStart, bStart) < Math.min(aEnd, bEnd); }
+        function weekKey(dateISO) {
+          const d = new Date(dateISO + 'T00:00:00');
+          const day = d.getDay(); // 0=Sun..6=Sat
+          const diffToMonday = (day === 0 ? -6 : 1 - day);
+          const monday = new Date(d); monday.setDate(d.getDate() + diffToMonday);
+          const year = monday.getFullYear();
+          const onejan = new Date(year,0,1);
+          const week = Math.ceil((((monday - onejan) / 86400000) + onejan.getDay()+1)/7);
+          return `${year}-W${String(week).padStart(2,'0')}`;
+        }
+        function cryptoId() { return Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2); }
+
+        const MOCK_WEEK_AVAILABILITY = [
+          { dateISO: nextWeekdayISO(5), start: "13:15", end: "19:15" },
+          { dateISO: nextWeekdayISO(6), start: "13:15", end: "19:15" },
+        ];
+
+        // --------------------- UI PARTS ---------------------
+        function Header({ student, onLogout, isAdmin }) {
+          return (
+            <header className="sticky top-0 z-20 border-b border-white/10 backdrop-blur bg-neutral-950/80">
+              <div className="mx-auto max-w-5xl flex items-center justify-between p-3">
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500/20 text-amber-300"><IconMusic2 size={18} /></span>
+                  <span className="font-semibold tracking-wide text-white">Violino • Prenotazioni</span>
+                </div>
+                <div className="text-sm opacity-80">
+                  {student ? (
+                    <div className="flex items-center gap-3">
+                      <span className="hidden sm:inline">{student.name}{isAdmin ? " • Admin" : ""}</span>
+                      <button onClick={onLogout} className="inline-flex items-center gap-1 rounded-xl border border-white/10 px-3 py-1 hover:bg-white/5">
+                        <IconLogOut size={16} /> Esci
+                      </button>
+                    </div>
+                  ) : (
+                    <span>Benvenuto</span>
+                  )}
+                </div>
+              </div>
+            </header>
+          );
+        }
+
+        function Hero() {
+          return (
+            <section className="mt-6 mb-4 rounded-3xl border border-white/10 bg-gradient-to-br from-amber-900/40 via-neutral-900 to-neutral-900 p-5 sm:p-8">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div>
+                  <h1 className="text-2xl sm:text-3xl font-bold">Prenota la tua lezione settimanale</h1>
+                  <p className="mt-1 text-white/80 max-w-prose">Accesso con la tua email. Scegli uno slot libero. La durata (1h o 2h) è decisa dal docente.</p>
+                </div>
+                <div className="flex items-center gap-2 text-amber-300">
+                  <IconCalendarDays />
+                  <span>Settimana Corrente</span>
+                </div>
+              </div>
+            </section>
+          );
+        }
+
+        function LoginCard({ email, setEmail, onLogin, student }) {
+          return (
+            <section className="mb-6">
+              <div className="rounded-3xl border border-white/10 p-4 sm:p-6">
+                <h2 className="text-lg font-semibold mb-2 flex items-center gap-2"><IconMail size={18}/> Accesso</h2>
+                {student ? (
+                  <div className="inline-flex items-center gap-2 rounded-xl bg-green-500/10 px-3 py-2 text-green-300">
+                    <IconCheckCircle2 size={18}/> Autenticato come <strong className="ml-1">{student.name}</strong>
+                  </div>
+                ) : (
+                  <div className="flex gap-2 flex-col sm:flex-row">
+                    <input className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2" placeholder="la-tua-email@esempio.com" value={email} onChange={(e)=>setEmail(e.target.value)} />
+                    <button onClick={onLogin} className="rounded-xl bg-amber-400 px-4 py-2 font-semibold text-black hover:bg-amber-300">Entra</button>
+                  </div>
+                )}
+              </div>
+            </section>
+          );
+        }
+
+        function WeekCalendar({ week, bookings, onBook, student, students, isAdmin, onAdminDelete }) {
+          return (
+            <section className="mb-8">
+              <h2 className="text-lg font-semibold mb-3 flex items-center gap-2"><IconClock size={18}/> Agenda settimanale</h2>
+              <div className="grid md:grid-cols-2 gap-4">
+                {week.map((day) => (
+                  <DayCard key={day.dateISO} day={day} bookings={bookings} onBook={onBook} student={student} students={students} isAdmin={isAdmin} onAdminDelete={onAdminDelete} />
+                ))}
+              </div>
+            </section>
+          );
+        }
+
+        function DayCard({ day, bookings, onBook, student, students, isAdmin, onAdminDelete }) {
+          const date = new Date(day.dateISO);
+          const dayIt = date.toLocaleDateString("it-IT", { weekday: "long", day: "2-digit", month: "2-digit" });
+          const dayBookings = bookings.filter((b) => b.dateISO === day.dateISO);
+
+          const me = students.find(s=>s.email===student?.email);
+          const myDur = me?.canTwoHours ? 120 : 60;
+
+          const validStarts = day.slots.filter((s) => s.startMin + myDur <= toMinutes(day.end));
+
+          function findBookingAtStart(startMin) {
+            return dayBookings.find(b => overlap(startMin, startMin + 1, toMinutes(b.startHHMM), toMinutes(b.endHHMM)));
+          }
+          function slotStatus(startMin) {
+            const endMin = startMin + myDur;
+            const hit = dayBookings.find(b => overlap(startMin, endMin, toMinutes(b.startHHMM), toMinutes(b.endHHMM)));
+            if (!hit) return "free";
+            if (hit.studentEmail === student?.email) return "mine";
+            return "busy";
+          }
+
+          const sortedBookings = [...dayBookings]
+            .sort((a, b) => a.createdAt - b.createdAt)
+            .map((b) => ({
+                createdAt: b.createdAt,
+                startMin: toMinutes(b.startHHMM),
+                endMin: toMinutes(b.endHHMM),
+                name: b.studentName
+            }));
+
+          return (
+            <div className="rounded-3xl border border-white/10 p-4">
+              <div className="mb-4 flex items-center justify-between">
+                <div>
+                  <div className="text-sm uppercase tracking-wide text-white/60">{dayIt}</div>
+                  <div className="text-white/80 text-sm">{day.start}–{day.end}</div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                {validStarts.map((s) => {
+                  const status = slotStatus(s.startMin);
+                  const label = minutesToHHMM(s.startMin);
+                  let cls = "";
+                  if (status === "free") cls = "bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20";
+                  if (status === "busy") cls = isAdmin ? "bg-red-500/10 text-red-300 hover:bg-red-500/20" : "bg-red-500/10 text-red-300 line-through cursor-not-allowed";
+                  if (status === "mine") cls = "bg-amber-500/10 text-amber-300";
+
+                  return (
+                    <button
+                      key={label}
+                      disabled={!isAdmin && status !== "free"}
+                      onClick={() => {
+                        if (isAdmin && status !== 'free') {
+                          const b = findBookingAtStart(s.startMin);
+                          if (b) onAdminDelete?.(b);
+                          return;
+                        }
+                        onBook(day.dateISO, label);
+                      }}
+                      className={`rounded-2xl border border-white/10 px-4 py-4 text-base ${cls}`}
+                      aria-label={`Prenota ${label}`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {sortedBookings.length > 0 && (
+                <div className="mt-4 text-xs text-white/70">
+                  <div className="font-semibold mb-1">Prenotazioni del giorno:</div>
+                  <ul className="space-y-1">
+                    {sortedBookings.map((r,i)=>(
+                      <li key={`${r.createdAt}-${r.name}`} className="flex items-center gap-2">
+                        <span className={`inline-block h-2 w-2 rounded-full bg-white/60`} />
+                        ({i+1}) {minutesToHHMM(r.startMin)}–{minutesToHHMM(r.endMin)} • {r.name}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          );
+        }
+
+        function AdminPanel({ days, setDays, students, setStudents }) {
+          const [rows, setRows] = useState(() => days.map(d => ({ ...d })));
+          const [saved, setSaved] = useState(false);
+
+          function addRow() { if (rows.length >= 3) return alert("Puoi impostare al massimo 3 giorni per settimana."); setRows(prev => ([...prev, { dateISO: new Date().toISOString().slice(0,10), start: "13:00", end: "19:00" }])); }
+          function removeRow(idx) { if (rows.length <= 1) return alert("Deve esserci almeno 1 giorno impostato."); setRows(prev => prev.filter((_, i) => i !== idx)); }
+          function updateRow(idx, field, value) { setRows(prev => prev.map((r,i) => i===idx ? { ...r, [field]: value } : r)); }
+          function validStep15(hhmm) { const [,m] = hhmm.split(":").map(Number); return m % 15 === 0; }
+          function save() {
+            for (const r of rows) {
+              if (!r.dateISO || !r.start || !r.end) return alert("Compila tutte le righe.");
+              if (!validStep15(r.start) || !validStep15(r.end)) return alert("Usa minuti a step di 15 (es. 13:15).");
+              if (toMinutes(r.start) >= toMinutes(r.end)) return alert("Fine deve essere successiva all'inizio.");
+              if (toMinutes(r.end) - toMinutes(r.start) < 60) return alert("Durata minima del giorno: 1 ora.");
+            }
+            setDays(rows);
+            setSaved(true); setTimeout(()=>setSaved(false), 2000);
+          }
+
+          return (
+            <section className="mb-6">
+              <div className="rounded-3xl border border-amber-400/30 bg-amber-500/5 p-4 sm:p-6">
+                <h2 className="text-lg font-semibold mb-3 text-amber-300">Pannello Docente — Settimana</h2>
+
+                <div className="space-y-3 mb-4">
+                  {rows.map((r, idx) => (
+                    <div key={idx} className="grid sm:grid-cols-4 gap-2 items-center">
+                      <input type="date" value={r.dateISO} onChange={e=>updateRow(idx,'dateISO',e.target.value)} className="rounded-xl border border-white/10 bg-white/5 px-3 py-2"/>
+                      <input type="time" step="900" value={r.start} onChange={e=>updateRow(idx,'start',e.target.value)} className="rounded-xl border border-white/10 bg-white/5 px-3 py-2"/>
+                      <input type="time" step="900" value={r.end} onChange={e=>updateRow(idx,'end',e.target.value)} className="rounded-xl border border-white/10 bg-white/5 px-3 py-2"/>
+                      <div className="flex gap-2">
+                        <button onClick={()=>removeRow(idx)} className="rounded-xl border border-white/10 px-3 py-2 hover:bg-white/5">Rimuovi</button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-1 flex gap-2 mb-6 items-center">
+                  <button onClick={addRow} className="rounded-xl bg-white/10 px-4 py-2 hover:bg-white/20">+ Aggiungi giorno</button>
+                  <button onClick={save} className="rounded-xl bg-amber-400 text-black px-4 py-2 font-semibold hover:bg-amber-300">Salva</button>
+                  {saved && <span className="ml-2 inline-flex items-center text-emerald-300 text-sm">✔ Salvato</span>}
+                </div>
+
+                <h3 className="text-base font-semibold text-amber-200 mb-2">Whitelist studenti • durata consentita</h3>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead className="text-white/70">
+                      <tr className="text-left">
+                        <th className="py-2 pr-4">Nome</th>
+                        <th className="py-2 pr-4">Email</th>
+                        <th className="py-2">Può prenotare 2h</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {students.map((s, i) => (
+                        <tr key={s.email} className="border-t border-white/10">
+                          <td className="py-2 pr-4">{s.name}</td>
+                          <td className="py-2 pr-4">{s.email}</td>
+                          <td className="py-2">
+                            <input type="checkbox" checked={!!s.canTwoHours} onChange={()=> setStudents(prev => prev.map((x,idx)=> idx===i ? { ...x, canTwoHours: !x.canTwoHours } : x))} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <p className="mt-3 text-xs text-white/60">Ogni studente può prenotare <strong>una sola lezione per settimana</strong> (settimana termina la domenica). La durata è 1h, oppure 2h se abilitato dall'admin.</p>
+              </div>
+            </section>
+          );
+        }
+
+        function Footer() {
+          return (
+            <footer className="pb-10 text-center text-xs text-white/50">© {new Date().getFullYear()} Violino Prenotazioni — Demo</footer>
+          );
+        }
+
+        // --------------------- APP ---------------------
+        function App() {
+          const [email, setEmail] = useState("");
+          const [student, setStudent] = useState(null);
+          const [bookings, setBookings] = useState(MOCK_BOOKINGS);
+          const [days, setDays] = useState(MOCK_WEEK_AVAILABILITY);
+          const [students, setStudents] = useState(MOCK_STUDENTS);
+          const [lastDeleted, setLastDeleted] = useState(null);
+          const [completedDays, setCompletedDays] = useState([]);
+
+          const adminEntry = ADMIN_EMAILS.find(a => a.email.toLowerCase() === student?.email?.toLowerCase());
+          const isAdmin = !!adminEntry;
+
+          function sendAutomaticEmailSummary(dayInfo, dayBookings) {
+            // !!! IMPORTANTE: Sostituisci questa stringa con il tuo URL !!!
+            const GOOGLE_SCRIPT_URL = "INCOLLA_QUI_IL_TUO_URL_DI_GOOGLE_APPS_SCRIPT";
+
+            const dateFormatted = new Date(dayInfo.dateISO + 'T00:00:00').toLocaleDateString("it-IT", { weekday: 'long', day: 'numeric', month: 'long' });
+            
+            const sortedBookings = [...dayBookings].sort((a, b) => toMinutes(a.startHHMM) - toMinutes(b.startHHMM));
+            
+            let summary_html = "";
+            sortedBookings.forEach(b => {
+                summary_html += `<li><b>${b.startHHMM} - ${b.endHHMM}:</b> ${b.studentName}</li>`;
+            });
+
+            const payload = {
+              date: dateFormatted,
+              summary: summary_html
+            };
+
+            fetch(GOOGLE_SCRIPT_URL, {
+              method: 'POST',
+              mode: 'no-cors',
+              headers: {
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify(payload)
+            })
+            .then(() => {
+                console.log("Richiesta di invio email inviata con successo a Google Apps Script.");
+                alert(`La giornata di ${dateFormatted} è completa. Un riepilogo automatico è stato inviato via email.`);
+            })
+            .catch(error => {
+                console.error('Errore durante la chiamata a Google Apps Script:', error);
+                alert('Si è verificato un errore nell\'invio della notifica automatica.');
+            });
+          }
+
+          function handleLogin() {
+            const lower = email.toLowerCase();
+            const adminMeta = ADMIN_EMAILS.find(a => a.email.toLowerCase() === lower);
+            if (adminMeta) { setStudent({ email: adminMeta.email, name: adminMeta.name }); return; }
+            const match = students.find(s => s.email.toLowerCase() === lower);
+            if (match) setStudent({ email: match.email, name: match.name }); else alert("Email non riconosciuta.");
+          }
+
+          const teacherWeek = useMemo(() => days.map(d => ({ ...d, slots: generateTimeGrid(d.start, d.end, 60) })), [days]);
+
+          const tryBook = (dateISO, startHHMM) => {
+            if (!student) return alert("Accedi con la tua email prima di prenotare.");
+            const me = students.find(s => s.email === student.email);
+            if (!me) return alert("Email non in whitelist.");
+
+            const durationMin = me.canTwoHours ? 120 : 60;
+            const startMin = toMinutes(startHHMM);
+            const endMin = startMin + durationMin;
+
+            const wk = weekKey(dateISO);
+            const myWeekBooking = bookings.find(b => b.studentEmail === student.email && weekKey(b.dateISO) === wk);
+
+            const dayBookings = bookings.filter(b => b.dateISO === dateISO);
+            if (dayBookings.some(b => overlap(startMin, endMin, toMinutes(b.startHHMM), toMinutes(b.endHHMM)))) {
+              return alert("Orario occupato. Scegli un altro slot.");
+            }
+
+            if (myWeekBooking) {
+              const updated = { ...myWeekBooking, id: cryptoId(), dateISO, startHHMM, endHHMM: minutesToHHMM(endMin), durationMin };
+              setBookings(prev => [ ...prev.filter(b => b.id !== myWeekBooking.id), updated ]);
+              return;
+            }
+            
+            const newBooking = {
+                id: cryptoId(),
+                studentEmail: student.email,
+                studentName: student.name,
+                dateISO,
+                startHHMM,
+                endHHMM: minutesToHHMM(endMin),
+                durationMin,
+                createdAt: new Date().getTime()
+            };
+            setBookings(prev => [ ...prev, newBooking ]);
+          };
+
+          useEffect(() => {
+            function freeStartsCount(day) {
+              const slots = generateTimeGrid(day.start, day.end, 60);
+              const dayBookings = bookings.filter(b=> b.dateISO === day.dateISO);
+              let free = 0;
+              for (const s of slots) {
+                const start = s.startMin;
+                const conflict = dayBookings.some(b => overlap(start, start+60, toMinutes(b.startHHMM), toMinutes(b.endHHMM)));
+                if (!conflict) free++;
+              }
+              return free;
+            }
+
+            const nowCompleteDays = days.map(d => ({
+                ...d,
+                isComplete: freeStartsCount(d) === 0
+            }));
+            
+            const newlyCompletedDay = nowCompleteDays.find(d => d.isComplete && !completedDays.includes(d.dateISO));
+
+            if (newlyCompletedDay) {
+                const dayBookings = bookings.filter(b => b.dateISO === newlyCompletedDay.dateISO);
+                sendAutomaticEmailSummary(newlyCompletedDay, dayBookings);
+            }
+
+            setCompletedDays(nowCompleteDays.filter(d => d.isComplete).map(d => d.dateISO));
+
+          }, [bookings, days]);
+
+          useEffect(() => {
+            if (!student || ADMIN_EMAILS.some(a=>a.email.toLowerCase()===student.email?.toLowerCase())) return;
+            let t; const reset=()=>{ clearTimeout(t); t=setTimeout(()=>{ setStudent(null); setEmail(''); alert('Logout per inattività'); }, 5*60*1000); };
+            ['click','keydown','mousemove','touchstart'].forEach(ev=>window.addEventListener(ev, reset));
+            reset();
+            return ()=>{ ['click','keydown','mousemove','touchstart'].forEach(ev=>window.removeEventListener(ev, reset)); clearTimeout(t); };
+          }, [student]);
+
+          return (
+            <div className="min-h-screen text-white">
+              <Header student={student} onLogout={() => { setStudent(null); setEmail(""); }} isAdmin={isAdmin} />
+              <main className="mx-auto max-w-5xl p-4 sm:p-6">
+                <Hero />
+                <LoginCard email={email} setEmail={setEmail} onLogin={handleLogin} student={student} />
+                {isAdmin && <AdminPanel days={days} setDays={setDays} students={students} setStudents={setStudents} />}
+                <WeekCalendar
+                  week={teacherWeek}
+                  bookings={bookings}
+                  onBook={tryBook}
+                  student={student}
+                  students={students}
+                  isAdmin={isAdmin}
+                  onAdminDelete={(b)=>{ setLastDeleted(b); setBookings(prev=>prev.filter(x=>x.id!==b.id)); }}
+                />
+                {lastDeleted && (
+                  <div className="fixed bottom-4 left-1/2 -translate-x-1/2 bg-neutral-800 border border-white/10 px-4 py-2 rounded-xl text-sm shadow">
+                    Prenotazione eliminata. <button className="underline ml-2" onClick={()=>{ setBookings(prev=>[...prev, lastDeleted]); setLastDeleted(null); }}>Annulla</button>
+                    <button className="ml-3 text-white/70" onClick={()=>setLastDeleted(null)}>Chiudi</button>
+                  </div>
+                )}
+                <Footer />
+              </main>
+            </div>
+          );
+        }
+
+        // ==================================================================
+        //  RENDER DELL'APPLICAZIONE
+        // ==================================================================
+        const container = document.getElementById('root');
+        const root = ReactDOM.createRoot(container);
+        root.render(<App />);
+
+    </script>
+
+</body>
+</html>
